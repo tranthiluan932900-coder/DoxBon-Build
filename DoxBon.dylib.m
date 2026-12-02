@@ -1,6 +1,5 @@
 #import <UIKit/UIKit.h>
 #import <PhotosUI/PhotosUI.h>
-#import <Photos/Photos.h>
 #import <Vision/Vision.h>
 #import <MobileCoreServices/MobileCoreServices.h>
 #import <objc/runtime.h>
@@ -8,22 +7,15 @@
 #import <math.h>
 #import <stdlib.h>
 #import <ImageIO/ImageIO.h>
+#import <dlfcn.h>
 
-static NSString * const DBLicenseActivateEndpoint = @"https://hhabjbw-001-site1.ktempurl.com/api.php";
-static NSString * const DBLicenseValidateEndpoint = @"https://hhabjbw-001-site1.ktempurl.com/api.php";
 static NSString * const DBTikTok = @"@tuatbonxyz";
-static NSString * const DBSavedLicenseKey = @"com.doxbon.vds.savedLicenseKey";
 static NSString * const DBFloatingButtonPositionKey = @"com.doxbon.vds.floatingButtonPosition";
 static NSString * const DBZalo = @"0854582858";
 
 @interface DBMenuController : UIViewController <PHPickerViewControllerDelegate, UIImagePickerControllerDelegate, UINavigationControllerDelegate>
 @property(nonatomic,strong) UIView *panel;
-@property(nonatomic,strong) UITextField *keyField;
-@property(nonatomic,strong) UILabel *statusLabel;
-@property(nonatomic,strong) NSString *activeKey;
-@property(nonatomic,strong) NSDate *expiryDate;
 @property(nonatomic,strong) UIView *contentView;
-@property(nonatomic,strong) NSString *expiryText;
 @property(nonatomic,strong) UIButton *floatingButton;
 @property(nonatomic,strong) UIScrollView *tabBar;
 @property(nonatomic,strong) UIScrollView *contentScroll;
@@ -38,7 +30,7 @@ static NSString * const DBZalo = @"0854582858";
 @property(nonatomic,strong) UILabel *dbQRStatus;
 @property(nonatomic,assign) NSInteger dbQRIndex;
 @property(nonatomic,assign) BOOL dbQRRunning;
-- (void)loadQRImagesFromPickerResults:(NSArray<PHPickerResult *> *)results;
+- (void)loadQRImagesFromPickerResults:(NSArray<PHPickerResult *> *)results API_AVAILABLE(ios(14.0));
 - (void)refreshQRQueueUI;
 - (void)advanceQRQueueAfterSuccessfulExport;
 - (void)appendViewControllerTree:(UIViewController *)controller depth:(NSUInteger)depth toReport:(NSMutableString *)report;
@@ -89,12 +81,12 @@ static NSString * const DBZalo = @"0854582858";
     [self buildPanel];
     self.dbQRImages = [NSMutableArray array];
     self.dbQRIndex = 0;
+    [[NSUserDefaults standardUserDefaults] removeObjectForKey:@"com.doxbon.vds.savedLicenseKey"];
     [[NSNotificationCenter defaultCenter] addObserver:self
                                              selector:@selector(dbPhotosExportDidSucceed:)
                                                  name:@"DoxBonPhotosExportDidSucceed"
                                                object:nil];
-    [self showLogin];
-    [self restoreSavedLicenseKey];
+    [self showDashboardWithExpiry:@"KhÃ´ng yÃªu cáº§u key"];
 }
 
 - (void)buildPanel {
@@ -141,7 +133,7 @@ static NSString * const DBZalo = @"0854582858";
     [self.panel.layer addSublayer:streak];
 
     UILabel *star = [[UILabel alloc] initWithFrame:CGRectMake(13, 13, 30, 32)];
-    star.text = @"★";
+    star.text = @"â";
     star.font = [UIFont systemFontOfSize:27 weight:UIFontWeightBlack];
     star.textColor = [UIColor colorWithRed:.68 green:.25 blue:1 alpha:1];
     [self.panel addSubview:star];
@@ -153,7 +145,7 @@ static NSString * const DBZalo = @"0854582858";
     [self.panel addSubview:title];
 
     self.headerSubtitle = [[UILabel alloc] initWithFrame:CGRectMake(48, 37, panelW-100, 15)];
-    self.headerSubtitle.text = @"VIP CONTROL CENTER  •  ONLINE  ●";
+    self.headerSubtitle.text = @"VIP CONTROL CENTER  â¢  ONLINE  â";
     self.headerSubtitle.font = [UIFont systemFontOfSize:8.5 weight:UIFontWeightSemibold];
     self.headerSubtitle.textColor = [UIColor colorWithWhite:1 alpha:.76];
     [self.panel addSubview:self.headerSubtitle];
@@ -164,7 +156,7 @@ static NSString * const DBZalo = @"0854582858";
     close.layer.cornerRadius = 10;
     close.layer.borderWidth = 1;
     close.layer.borderColor = [UIColor colorWithRed:.58 green:.28 blue:1 alpha:.7].CGColor;
-    [close setTitle:@"×" forState:UIControlStateNormal];
+    [close setTitle:@"Ã" forState:UIControlStateNormal];
     close.titleLabel.font = [UIFont systemFontOfSize:22 weight:UIFontWeightLight];
     [close setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
     [close addTarget:self action:@selector(closeMenu) forControlEvents:UIControlEventTouchUpInside];
@@ -181,7 +173,7 @@ static NSString * const DBZalo = @"0854582858";
     self.tabBar.layer.cornerRadius = 17;
     [self.panel addSubview:self.tabBar];
 
-    NSArray *names = @[@"⌂\nHOME", @"▦\nQR LAB", @"▷\nMEDIA", @"⚙\nSETTINGS", @"ⓘ\nINFO"];
+    NSArray *names = @[@"â\nHOME", @"â¦\nQR LAB", @"â·\nMEDIA", @"â\nSETTINGS", @"â\nINFO"];
     NSMutableArray *buttons = [NSMutableArray array];
     CGFloat gap = 4.0;
     CGFloat tabW = floor((panelW-30.0-gap*4.0)/5.0);
@@ -221,7 +213,7 @@ static NSString * const DBZalo = @"0854582858";
     self.floatingButton.layer.shadowColor = [UIColor colorWithRed:.68 green:.12 blue:1 alpha:1].CGColor;
     self.floatingButton.layer.shadowOpacity = .9;
     self.floatingButton.layer.shadowRadius = 15;
-    [self.floatingButton setTitle:@"♛\nDB" forState:UIControlStateNormal];
+    [self.floatingButton setTitle:@"â\nDB" forState:UIControlStateNormal];
     [self.floatingButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
     self.floatingButton.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightBlack];
     self.floatingButton.titleLabel.numberOfLines = 2;
@@ -337,181 +329,9 @@ static NSString * const DBZalo = @"0854582858";
     }
 }
 
-- (void)showLogin {
-    self.tabBar.hidden = YES;
-    self.headerSubtitle.text = @"LICENSE AUTHENTICATION";
-    for (UIView *v in self.contentView.subviews) [v removeFromSuperview];
-    self.contentScroll.contentSize = self.contentScroll.bounds.size;
-
-    UILabel *hint = [[UILabel alloc] initWithFrame:CGRectMake(8,24,self.contentView.bounds.size.width-16,30)];
-    hint.text = @"Nhập VIP Key để tiếp tục";
-    hint.textColor = UIColor.whiteColor;
-    hint.textAlignment = NSTextAlignmentCenter;
-    hint.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
-    [self.contentView addSubview:hint];
-
-    self.keyField = [[UITextField alloc] initWithFrame:CGRectMake(8,76,self.contentView.bounds.size.width-16,42)];
-    self.keyField.placeholder = @"DB-XXXX-XXXX";
-    self.keyField.textColor = UIColor.whiteColor;
-    self.keyField.tintColor = UIColor.purpleColor;
-    self.keyField.autocapitalizationType = UITextAutocapitalizationTypeAllCharacters;
-    self.keyField.borderStyle = UITextBorderStyleRoundedRect;
-    self.keyField.backgroundColor = [UIColor colorWithWhite:1 alpha:.10];
-    self.keyField.attributedPlaceholder = [[NSAttributedString alloc] initWithString:@"DB-XXXX-XXXX"
-        attributes:@{NSForegroundColorAttributeName:[UIColor colorWithWhite:1 alpha:.55]}];
-    [self.contentView addSubview:self.keyField];
-
-    [self button:@"XÁC NHẬN KEY" frame:CGRectMake(8,132,self.contentView.bounds.size.width-16,42) action:@selector(validateKey)];
-
-    self.statusLabel = [[UILabel alloc] initWithFrame:CGRectMake(8,188,self.contentView.bounds.size.width-16,42)];
-    self.statusLabel.text = @"Kết nối máy chủ để xác thực";
-    self.statusLabel.textColor = [UIColor colorWithWhite:1 alpha:.7];
-    self.statusLabel.font = [UIFont systemFontOfSize:12];
-    self.statusLabel.textAlignment = NSTextAlignmentCenter;
-    self.statusLabel.numberOfLines = 2;
-    [self.contentView addSubview:self.statusLabel];
-}
-
-- (void)sendLicenseRequestTo:(NSString *)endpoint
-                         key:(NSString *)key
-                    deviceID:(NSString *)deviceID
-                  completion:(void (^)(NSDictionary *json, NSError *error))completion {
-    NSURL *url = [NSURL URLWithString:endpoint];
-    if (!url) {
-        NSError *e = [NSError errorWithDomain:@"DoxBonLicense" code:1
-                                     userInfo:@{NSLocalizedDescriptionKey:@"Địa chỉ API không hợp lệ."}];
-        completion(nil, e);
-        return;
-    }
-
-    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url];
-    req.HTTPMethod = @"POST";
-    req.timeoutInterval = 20;
-    [req setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
-    [req setValue:@"application/json" forHTTPHeaderField:@"Accept"];
-
-    NSDictionary *payload = @{@"key":key, @"device_id":deviceID};
-    NSError *serializationError = nil;
-    req.HTTPBody = [NSJSONSerialization dataWithJSONObject:payload options:0 error:&serializationError];
-    if (serializationError || !req.HTTPBody) {
-        completion(nil, serializationError);
-        return;
-    }
-
-    [[[NSURLSession sharedSession] dataTaskWithRequest:req
-                                     completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
-        NSDictionary *json = nil;
-        if (data.length) {
-            id object = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
-            if ([object isKindOfClass:NSDictionary.class]) json = (NSDictionary *)object;
-        }
-        completion(json, error);
-    }] resume];
-}
-
-- (void)validateKey {
-    NSString *rawKey = self.keyField.text;
-    if (rawKey == nil) {
-        rawKey = @"";
-    }
-
-    NSString *trimmedKey = [rawKey stringByTrimmingCharactersInSet:
-        [NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    NSString *key = [trimmedKey uppercaseString];
-    if (key.length < 8) {
-        self.statusLabel.text = @"Vui lòng nhập VIP Key hợp lệ.";
-        return;
-    }
-
-    self.statusLabel.text = @"Đang kích hoạt thiết bị...";
-    NSString *deviceID = UIDevice.currentDevice.identifierForVendor.UUIDString ?: @"unknown-device";
-
-    [self sendLicenseRequestTo:DBLicenseActivateEndpoint key:key deviceID:deviceID
-                    completion:^(NSDictionary *activation, NSError *activationError) {
-        dispatch_async(dispatch_get_main_queue(), ^{
-            BOOL activated = !activationError && [activation[@"ok"] respondsToSelector:@selector(boolValue)]
-                             && [activation[@"ok"] boolValue];
-            if (!activated) {
-                NSString *message = [activation[@"error"] isKindOfClass:NSString.class]
-                                    ? activation[@"error"] : @"Không thể kích hoạt key.";
-                self.statusLabel.text = activationError ? @"Không kết nối được máy chủ." : message;
-                return;
-            }
-
-            self.statusLabel.text = @"Đang kiểm tra giấy phép...";
-            [self sendLicenseRequestTo:DBLicenseValidateEndpoint key:key deviceID:deviceID
-                            completion:^(NSDictionary *validation, NSError *validationError) {
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    BOOL valid = !validationError && [validation[@"ok"] respondsToSelector:@selector(boolValue)]
-                                 && [validation[@"ok"] boolValue]
-                                 && [@"active" isEqualToString:validation[@"status"]];
-                    if (valid) {
-                        self.activeKey = key;
-                        [[NSUserDefaults standardUserDefaults] setObject:key forKey:DBSavedLicenseKey];
-                        [[NSUserDefaults standardUserDefaults] synchronize];
-                        id expiry = validation[@"expires_at"];
-                        if ([expiry respondsToSelector:@selector(longLongValue)] && [expiry longLongValue] > 0) {
-                            NSDate *date = [NSDate dateWithTimeIntervalSince1970:[expiry longLongValue]];
-                            NSDateFormatter *formatter = [NSDateFormatter new];
-                            formatter.dateStyle = NSDateFormatterMediumStyle;
-                            formatter.timeStyle = NSDateFormatterNoStyle;
-                            self.expiryText = [formatter stringFromDate:date];
-                        } else {
-                            self.expiryText = @"Vĩnh viễn";
-                        }
-                        [self showDashboardWithExpiry:self.expiryText];
-                    } else {
-                        NSString *message = [validation[@"error"] isKindOfClass:NSString.class]
-                                            ? validation[@"error"] : @"Key không hợp lệ hoặc đã hết hạn.";
-                        self.statusLabel.text = validationError ? @"Không kết nối được máy chủ." : message;
-                    }
-                });
-            }];
-        });
-    }];
-}
-
-- (void)restoreSavedLicenseKey {
-    NSString *savedKey = [[NSUserDefaults standardUserDefaults] stringForKey:DBSavedLicenseKey];
-    if (![savedKey isKindOfClass:NSString.class] || savedKey.length < 8) return;
-    self.keyField.text = savedKey;
-    self.statusLabel.text = @"Đang kiểm tra lại VIP Key đã lưu...";
-    NSString *deviceID = UIDevice.currentDevice.identifierForVendor.UUIDString ?: @"unknown-device";
-    [self sendLicenseRequestTo:DBLicenseValidateEndpoint key:savedKey deviceID:deviceID
-                    completion:^(NSDictionary *validation, NSError *error) {
-        dispatch_async(dispatch_get_main_queue(), ^{
-            BOOL valid = !error && [validation[@"ok"] respondsToSelector:@selector(boolValue)]
-                         && [validation[@"ok"] boolValue]
-                         && [@"active" isEqualToString:validation[@"status"]];
-            if (!valid) {
-                // Keep the key in the field so the user can retry if the server was offline.
-                self.statusLabel.text = error ? @"Không kết nối được máy chủ. Key vẫn được giữ lại." : @"Key không còn hoạt động. Vui lòng nhập key khác.";
-                if (!error) {
-                    [[NSUserDefaults standardUserDefaults] removeObjectForKey:DBSavedLicenseKey];
-                    [[NSUserDefaults standardUserDefaults] synchronize];
-                }
-                return;
-            }
-            self.activeKey = savedKey;
-            id expiry = validation[@"expires_at"];
-            if ([expiry respondsToSelector:@selector(longLongValue)] && [expiry longLongValue] > 0) {
-                NSDate *date = [NSDate dateWithTimeIntervalSince1970:[expiry longLongValue]];
-                NSDateFormatter *formatter = [NSDateFormatter new];
-                formatter.dateStyle = NSDateFormatterMediumStyle;
-                formatter.timeStyle = NSDateFormatterNoStyle;
-                self.expiryText = [formatter stringFromDate:date];
-            } else {
-                self.expiryText = @"Vĩnh viễn";
-            }
-            [self showDashboardWithExpiry:self.expiryText];
-        });
-    }];
-}
-
 - (void)showDashboardWithExpiry:(NSString *)expiry {
-    self.expiryText = expiry ?: @"Không xác định";
     self.tabBar.hidden = NO;
-    self.headerSubtitle.text = @"VIP ACCESS  •  PROTECTED SESSION";
+    self.headerSubtitle.text = @"DOXBON VDS  â¢  READY";
     [self showFeatures];
 }
 
@@ -534,7 +354,7 @@ static NSString * const DBZalo = @"0854582858";
     sectionMark.layer.cornerRadius = 2;
     [self.contentView addSubview:sectionMark];
     [self label:@"CONTROL CENTER" frame:CGRectMake(14,4,w-20,19) size:10 color:[UIColor colorWithWhite:.78 alpha:1]];
-    [self label:@"Chào mừng trở lại DoxBon VIP  ♛" frame:CGRectMake(8,27,w-16,27) size:14.5 color:UIColor.whiteColor];
+    [self label:@"ChÃ o má»«ng Äáº¿n vá»i DoxBon VDS  â" frame:CGRectMake(8,27,w-16,27) size:14.5 color:UIColor.whiteColor];
 
     UIView *status = [[UIView alloc] initWithFrame:CGRectMake(5,62,w-10,36)];
     status.backgroundColor = [UIColor colorWithRed:.025 green:.20 blue:.12 alpha:.78];
@@ -546,7 +366,7 @@ static NSString * const DBZalo = @"0854582858";
     status.layer.shadowRadius = 8;
     [self.contentView addSubview:status];
     UILabel *st = [[UILabel alloc] initWithFrame:CGRectMake(12,0,status.bounds.size.width-24,36)];
-    st.text = [NSString stringWithFormat:@"●  VIP ACTIVE  •  %@                         ♛", self.expiryText ?: @"Vĩnh viễn"];
+    st.text = @"â  DOXBON ACTIVE  â¢  NO KEY REQUIRED";
     st.font = [UIFont systemFontOfSize:10.5 weight:UIFontWeightBold];
     st.textColor = [UIColor colorWithRed:.48 green:1 blue:.68 alpha:1];
     st.adjustsFontSizeToFitWidth = YES;
@@ -561,12 +381,12 @@ static NSString * const DBZalo = @"0854582858";
 
     CGFloat gap = 7;
     CGFloat cardW = (w-17-gap)/2.0;
-    [self button:@"▦   BATCH QR     ›" frame:CGRectMake(5,134,cardW,43) action:@selector(startBatchQR)];
-    [self button:@"▧   REPLACE MEDIA  ›" frame:CGRectMake(12+cardW,134,cardW,43) action:@selector(startReplaceMedia)];
-    [self button:@"✦   ONE-TOUCH    ›" frame:CGRectMake(5,184,cardW,43) action:@selector(startOneTouchMedia)];
-    [self button:@"♫   AUTO BEAT     ›" frame:CGRectMake(12+cardW,184,cardW,43) action:@selector(showAutoBeatExperimental)];
+    [self button:@"â¦   BATCH QR     âº" frame:CGRectMake(5,134,cardW,43) action:@selector(startBatchQR)];
+    [self button:@"â§   REPLACE MEDIA  âº" frame:CGRectMake(12+cardW,134,cardW,43) action:@selector(startReplaceMedia)];
+    [self button:@"â¦   ONE-TOUCH    âº" frame:CGRectMake(5,184,cardW,43) action:@selector(startOneTouchMedia)];
+    [self button:@"â«   AUTO BEAT     âº" frame:CGRectMake(12+cardW,184,cardW,43) action:@selector(showAutoBeatExperimental)];
 
-    UILabel *tip = [self label:@"ⓘ  ĐANG HOẠT ĐỘNG: quét QR, VIP, báo cáo API.\nCác tính năng chỉnh timeline/xuất tự động đang thử nghiệm." frame:CGRectMake(12,237,w-24,42) size:9.5 color:[UIColor colorWithWhite:.70 alpha:1]];
+    UILabel *tip = [self label:@"â  ÄANG HOáº T Äá»NG: quÃ©t QR, VIP, bÃ¡o cÃ¡o API.\nCÃ¡c tÃ­nh nÄng chá»nh timeline/xuáº¥t tá»± Äá»ng Äang thá»­ nghiá»m." frame:CGRectMake(12,237,w-24,42) size:9.5 color:[UIColor colorWithWhite:.70 alpha:1]];
     tip.numberOfLines = 2;
     [self finishContentAtY:286];
 }
@@ -576,7 +396,7 @@ static NSString * const DBZalo = @"0854582858";
     [self clearDashboardContent];
     CGFloat w = self.contentView.bounds.size.width;
     [self label:@"QR LAB" frame:CGRectMake(5,5,w-10,23) size:16 color:[UIColor colorWithRed:.75 green:.56 blue:1 alpha:1]];
-    [self label:@"Chọn nhiều ảnh QR. Tự thay layer video; QR LAB quản lý ảnh kế tiếp." frame:CGRectMake(5,31,w-10,30) size:9 color:[UIColor colorWithWhite:1 alpha:.68]];
+    [self label:@"Chá»n nhiá»u áº£nh QR. Tá»± thay layer video; QR LAB quáº£n lÃ½ áº£nh káº¿ tiáº¿p." frame:CGRectMake(5,31,w-10,30) size:9 color:[UIColor colorWithWhite:1 alpha:.68]];
 
     self.dbQRCounter = [self label:@"00 / 00" frame:CGRectMake(5,64,w-10,24) size:16 color:UIColor.whiteColor];
     self.dbQRCounter.textAlignment = NSTextAlignmentCenter;
@@ -591,15 +411,15 @@ static NSString * const DBZalo = @"0854582858";
     self.dbQRPreview.layer.borderColor = [UIColor colorWithRed:.58 green:.28 blue:1 alpha:.8].CGColor;
     [self.contentView addSubview:self.dbQRPreview];
 
-    self.dbQRStatus = [self label:@"Chưa chọn ảnh QR." frame:CGRectMake(5,CGRectGetMaxY(self.dbQRPreview.frame)+7,w-10,25) size:9 color:[UIColor colorWithWhite:1 alpha:.62]];
+    self.dbQRStatus = [self label:@"ChÆ°a chá»n áº£nh QR." frame:CGRectMake(5,CGRectGetMaxY(self.dbQRPreview.frame)+7,w-10,25) size:9 color:[UIColor colorWithWhite:1 alpha:.62]];
     self.dbQRStatus.textAlignment = NSTextAlignmentCenter;
 
-    [self button:@"▦  CHỌN NHIỀU ẢNH QR" frame:CGRectMake(5,CGRectGetMaxY(self.dbQRStatus.frame)+4,w-10,39) action:@selector(startBatchQR)];
+    [self button:@"â¦  CHá»N NHIá»U áº¢NH QR" frame:CGRectMake(5,CGRectGetMaxY(self.dbQRStatus.frame)+4,w-10,39) action:@selector(startBatchQR)];
     CGFloat half = (w-18)/2;
-    [self button:@"ẢNH TRƯỚC" frame:CGRectMake(5,CGRectGetMaxY(self.dbQRStatus.frame)+49,half,36) action:@selector(previousQRImage)];
-    [self button:@"TIẾP THEO" frame:CGRectMake(13+half,CGRectGetMaxY(self.dbQRStatus.frame)+49,half,36) action:@selector(nextQRImage)];
-    [self button:@"BẮT ĐẦU / ĐẶT LẠI" frame:CGRectMake(5,CGRectGetMaxY(self.dbQRStatus.frame)+91,w-10,36) action:@selector(startQRQueue)];
-    [self label:@"Tự chuyển ảnh khi phát hiện lưu video thành công vào Photos. Nếu Video Star xuất vào Files hoặc nơi khác, cần nối callback export riêng." frame:CGRectMake(7,CGRectGetMaxY(self.dbQRStatus.frame)+132,w-14,42) size:8 color:[UIColor colorWithWhite:1 alpha:.48]];
+    [self button:@"áº¢NH TRÆ¯á»C" frame:CGRectMake(5,CGRectGetMaxY(self.dbQRStatus.frame)+49,half,36) action:@selector(previousQRImage)];
+    [self button:@"TIáº¾P THEO" frame:CGRectMake(13+half,CGRectGetMaxY(self.dbQRStatus.frame)+49,half,36) action:@selector(nextQRImage)];
+    [self button:@"Báº®T Äáº¦U / Äáº¶T Láº I" frame:CGRectMake(5,CGRectGetMaxY(self.dbQRStatus.frame)+91,w-10,36) action:@selector(startQRQueue)];
+    [self label:@"Tá»± chuyá»n áº£nh khi phÃ¡t hiá»n lÆ°u video thÃ nh cÃ´ng vÃ o Photos. Náº¿u Video Star xuáº¥t vÃ o Files hoáº·c nÆ¡i khÃ¡c, cáº§n ná»i callback export riÃªng." frame:CGRectMake(7,CGRectGetMaxY(self.dbQRStatus.frame)+132,w-14,42) size:8 color:[UIColor colorWithWhite:1 alpha:.48]];
     [self refreshQRQueueUI];
     [self finishContentAtY:CGRectGetMaxY(self.dbQRStatus.frame)+180];
 }
@@ -609,10 +429,10 @@ static NSString * const DBZalo = @"0854582858";
     [self clearDashboardContent];
     CGFloat w = self.contentView.bounds.size.width;
     [self label:@"MEDIA TOOLS" frame:CGRectMake(5,5,w-10,23) size:16 color:[UIColor colorWithRed:.48 green:.82 blue:1 alpha:1]];
-    [self label:@"Các thao tác thay/chèn asset cần API project đã xác minh." frame:CGRectMake(5,32,w-10,35) size:9 color:[UIColor colorWithWhite:1 alpha:.60]];
-    [self button:@"▧  REPLACE MEDIA  ·  THỬ NGHIỆM" frame:CGRectMake(5,78,w-10,44) action:@selector(startReplaceMedia)];
-    [self button:@"✦  ONE-TOUCH MEDIA  ·  THỬ NGHIỆM" frame:CGRectMake(5,130,w-10,44) action:@selector(startOneTouchMedia)];
-    [self button:@"♫  AUTO BEAT  ·  THỬ NGHIỆM" frame:CGRectMake(5,182,w-10,44) action:@selector(showAutoBeatExperimental)];
+    [self label:@"CÃ¡c thao tÃ¡c thay/chÃ¨n asset cáº§n API project ÄÃ£ xÃ¡c minh." frame:CGRectMake(5,32,w-10,35) size:9 color:[UIColor colorWithWhite:1 alpha:.60]];
+    [self button:@"â§  REPLACE MEDIA  Â·  THá»¬ NGHIá»M" frame:CGRectMake(5,78,w-10,44) action:@selector(startReplaceMedia)];
+    [self button:@"â¦  ONE-TOUCH MEDIA  Â·  THá»¬ NGHIá»M" frame:CGRectMake(5,130,w-10,44) action:@selector(startOneTouchMedia)];
+    [self button:@"â«  AUTO BEAT  Â·  THá»¬ NGHIá»M" frame:CGRectMake(5,182,w-10,44) action:@selector(showAutoBeatExperimental)];
     [self finishContentAtY:238];
 }
 
@@ -624,8 +444,8 @@ static NSString * const DBZalo = @"0854582858";
     NSArray *lines = @[
         [NSString stringWithFormat:@"TikTok     %@", DBTikTok],
         [NSString stringWithFormat:@"Zalo        %@", DBZalo],
-        [NSString stringWithFormat:@"Expires    %@", self.expiryText ?: @"Không xác định"],
-        [NSString stringWithFormat:@"License    %@", [self maskedKey]]
+        @"License    KhÃ´ng sá»­ dá»¥ng key",
+        @"QR LAB     ÄÃ£ tÃ­ch há»£p"
     ];
     CGFloat y=42;
     for (NSString *line in lines) {
@@ -640,9 +460,7 @@ static NSString * const DBZalo = @"0854582858";
         [row addSubview:label];
         y += 41;
     }
-    [self button:@"CHECK KEY" frame:CGRectMake(5,y+8,(w-18)/2,40) action:@selector(recheckKey)];
-    [self button:@"LOG OUT" frame:CGRectMake(13+(w-18)/2,y+8,(w-18)/2,40) action:@selector(logout)];
-    [self finishContentAtY:y+62];
+    [self finishContentAtY:y+8];
 }
 
 - (void)showAboutTab {
@@ -650,7 +468,7 @@ static NSString * const DBZalo = @"0854582858";
     [self clearDashboardContent];
     CGFloat w = self.contentView.bounds.size.width;
     [self label:@"DOXBON VDS TOOL" frame:CGRectMake(5,5,w-10,24) size:16 color:[UIColor colorWithRed:.80 green:.60 blue:1 alpha:1]];
-    [self label:@"PURPLE NEON EDITION  •  BUILD 1.6" frame:CGRectMake(5,33,w-10,18) size:9 color:[UIColor colorWithWhite:1 alpha:.52]];
+    [self label:@"PURPLE NEON EDITION  â¢  BUILD 1.6" frame:CGRectMake(5,33,w-10,18) size:9 color:[UIColor colorWithWhite:1 alpha:.52]];
     [self label:@"Developer support\nTikTok: @tuatbonxyz\nZalo: 0854582858\n\nTouch passthrough: enabled\nQR engine: Apple Vision\nTimeline automation: runtime API inspection required." frame:CGRectMake(7,65,w-14,125) size:10 color:[UIColor colorWithWhite:1 alpha:.78]];
     [self button:@"EXPORT VIDEO STAR API DIAGNOSTIC" frame:CGRectMake(5,198,w-10,42) action:@selector(exportRuntimeDiagnostic)];
     [self finishContentAtY:252];
@@ -679,7 +497,7 @@ static NSString * const DBZalo = @"0854582858";
     [self presentPhotoPickerAllowingMultiple:YES purpose:@"qrQueue"];
 }
 
-- (void)loadQRImagesFromPickerResults:(NSArray<PHPickerResult *> *)results {
+- (void)loadQRImagesFromPickerResults:(NSArray<PHPickerResult *> *)results API_AVAILABLE(ios(14.0)) {
     [self.dbQRImages removeAllObjects];
     self.dbQRIndex = 0;
     self.dbQRRunning = NO;
@@ -706,19 +524,19 @@ static NSString * const DBZalo = @"0854582858";
         }
         self.dbQRIndex = 0;
         [self refreshQRQueueUI];
-        if (self.dbQRImages.count == 0) [self showMessage:@"Không tải được ảnh nào."];
+        if (self.dbQRImages.count == 0) [self showMessage:@"KhÃ´ng táº£i ÄÆ°á»£c áº£nh nÃ o."];
     });
 }
 
 - (void)startQRQueue {
     if (self.dbQRImages.count == 0) {
-        [self showMessage:@"Bạn chưa chọn ảnh QR."];
+        [self showMessage:@"Báº¡n chÆ°a chá»n áº£nh QR."];
         return;
     }
     self.dbQRIndex = 0;
     self.dbQRRunning = YES;
     [self refreshQRQueueUI];
-    [self showMessage:@"QR LAB đã bắt đầu. Dùng ảnh đang hiển thị để thay layer video. Khi Video Star lưu video thành công vào Photos, QR LAB sẽ tự chuyển ảnh tiếp theo."];
+    [self showMessage:@"QR LAB ÄÃ£ báº¯t Äáº§u. DÃ¹ng áº£nh Äang hiá»n thá» Äá» thay layer video. Khi Video Star lÆ°u video thÃ nh cÃ´ng vÃ o Photos, QR LAB sáº½ tá»± chuyá»n áº£nh tiáº¿p theo."];
 }
 
 - (void)previousQRImage {
@@ -732,7 +550,7 @@ static NSString * const DBZalo = @"0854582858";
     if (self.dbQRIndex + 1 >= self.dbQRImages.count) {
         self.dbQRRunning = NO;
         [self refreshQRQueueUI];
-        [self showMessage:@"Đã đến ảnh QR cuối cùng."];
+        [self showMessage:@"ÄÃ£ Äáº¿n áº£nh QR cuá»i cÃ¹ng."];
         return;
     }
     self.dbQRIndex++;
@@ -744,8 +562,8 @@ static NSString * const DBZalo = @"0854582858";
     if (!self.dbQRCounter || !self.dbQRPreview || !self.dbQRStatus) return;
     self.dbQRCounter.text = count ? [NSString stringWithFormat:@"%02ld / %02lu",(long)self.dbQRIndex+1,(unsigned long)count] : @"00 / 00";
     self.dbQRPreview.image = count ? self.dbQRImages[MIN(self.dbQRIndex,(NSInteger)count-1)] : nil;
-    self.dbQRStatus.text = !count ? @"Chưa chọn ảnh QR." :
-        (self.dbQRRunning ? @"ĐANG CHẠY • Chờ Video Star lưu video" : @"Đã tải ảnh • Sẵn sàng");
+    self.dbQRStatus.text = !count ? @"ChÆ°a chá»n áº£nh QR." :
+        (self.dbQRRunning ? @"ÄANG CHáº Y â¢ Chá» Video Star lÆ°u video" : @"ÄÃ£ táº£i áº£nh â¢ Sáºµn sÃ ng");
 }
 
 - (void)dbPhotosExportDidSucceed:(NSNotification *)notification {
@@ -755,11 +573,11 @@ static NSString * const DBZalo = @"0854582858";
         if (self.dbQRIndex + 1 < self.dbQRImages.count) {
             self.dbQRIndex++;
             [self refreshQRQueueUI];
-            [self showMessage:@"Đã phát hiện lưu video thành công. QR LAB chuyển sang ảnh tiếp theo."];
+            [self showMessage:@"ÄÃ£ phÃ¡t hiá»n lÆ°u video thÃ nh cÃ´ng. QR LAB chuyá»n sang áº£nh tiáº¿p theo."];
         } else {
             self.dbQRRunning = NO;
             [self refreshQRQueueUI];
-            [self showMessage:@"Hoàn tất toàn bộ danh sách QR."];
+            [self showMessage:@"HoÃ n táº¥t toÃ n bá» danh sÃ¡ch QR."];
         }
     }
 }
@@ -769,24 +587,24 @@ static NSString * const DBZalo = @"0854582858";
 }
 
 - (void)showExperimentalNotice:(NSString *)feature detail:(NSString *)detail {
-    NSString *message = [NSString stringWithFormat:@"%@ đang trong giai đoạn thử nghiệm và sẽ sớm hoàn thành.\n\n%@\n\nHiện tại tính năng chưa thay đổi project Video Star để tránh làm hỏng timeline.", feature, detail];
+    NSString *message = [NSString stringWithFormat:@"%@ Äang trong giai Äoáº¡n thá»­ nghiá»m vÃ  sáº½ sá»m hoÃ n thÃ nh.\n\n%@\n\nHiá»n táº¡i tÃ­nh nÄng chÆ°a thay Äá»i project Video Star Äá» trÃ¡nh lÃ m há»ng timeline.", feature, detail];
     [self showMessage:message];
 }
 
 - (void)startReplaceMedia {
-    [self showExperimentalNotice:@"REPLACE MEDIA" detail:@"Chức năng cần xác minh cách Video Star lưu và thay asset của clip."];
+    [self showExperimentalNotice:@"REPLACE MEDIA" detail:@"Chá»©c nÄng cáº§n xÃ¡c minh cÃ¡ch Video Star lÆ°u vÃ  thay asset cá»§a clip."];
 }
 
 - (void)startOneTouchMedia {
-    [self showExperimentalNotice:@"ONE-TOUCH" detail:@"Chức năng cần xác minh lớp video, layer đang chọn và quy trình chèn ảnh vào timeline."];
+    [self showExperimentalNotice:@"ONE-TOUCH" detail:@"Chá»©c nÄng cáº§n xÃ¡c minh lá»p video, layer Äang chá»n vÃ  quy trÃ¬nh chÃ¨n áº£nh vÃ o timeline."];
 }
 
 - (void)showQRMergeExperimental {
-    [self showExperimentalNotice:@"QR LAB — MERGE / AUTO EXPORT" detail:@"Hiện bản này chỉ quét và đọc QR. Ghép từng QR vào beat và xuất từng video sẽ được bật sau khi xác minh API."];
+    [self showExperimentalNotice:@"QR LAB â MERGE / AUTO EXPORT" detail:@"Hiá»n báº£n nÃ y chá» quÃ©t vÃ  Äá»c QR. GhÃ©p tá»«ng QR vÃ o beat vÃ  xuáº¥t tá»«ng video sáº½ ÄÆ°á»£c báº­t sau khi xÃ¡c minh API."];
 }
 
 - (void)showAutoBeatExperimental {
-    [self showExperimentalNotice:@"AUTO BEAT" detail:@"Phân tích beat và đồng bộ clip chưa được nối với timeline editor trong phiên bản này."];
+    [self showExperimentalNotice:@"AUTO BEAT" detail:@"PhÃ¢n tÃ­ch beat vÃ  Äá»ng bá» clip chÆ°a ÄÆ°á»£c ná»i vá»i timeline editor trong phiÃªn báº£n nÃ y."];
 }
 
 - (void)picker:(PHPickerViewController *)picker didFinishPicking:(NSArray<PHPickerResult *> *)results API_AVAILABLE(ios(14.0)) {
@@ -803,16 +621,16 @@ static NSString * const DBZalo = @"0854582858";
                 [provider loadObjectOfClass:UIImage.class completionHandler:^(id<NSItemProviderReading> object, NSError *error) {
                     dispatch_async(dispatch_get_main_queue(), ^{
                         if (error || ![object isKindOfClass:UIImage.class]) {
-                            [self showMessage:@"Không thể đọc ảnh đã chọn."];
+                            [self showMessage:@"KhÃ´ng thá» Äá»c áº£nh ÄÃ£ chá»n."];
                             return;
                         }
                         UIImage *image = (UIImage *)object;
-                        NSString *message = @"Đã đọc ảnh từ thư viện. Việc chèn/thay asset trong timeline hiện đang ở giai đoạn thử nghiệm.";
+                        NSString *message = @"ÄÃ£ Äá»c áº£nh tá»« thÆ° viá»n. Viá»c chÃ¨n/thay asset trong timeline hiá»n Äang á» giai Äoáº¡n thá»­ nghiá»m.";
                         [self showImage:image message:message];
                     });
                 }];
             } else {
-                [self showMessage:@"Định dạng đã chọn chưa được hỗ trợ trong bản này."];
+                [self showMessage:@"Äá»nh dáº¡ng ÄÃ£ chá»n chÆ°a ÄÆ°á»£c há» trá»£ trong báº£n nÃ y."];
             }
         }
     }];
@@ -833,20 +651,20 @@ static NSString * const DBZalo = @"0854582858";
 }
 
 - (void)showQRResults:(NSArray<NSString *> *)codes scannedCount:(NSUInteger)scannedCount {
-    NSString *body = codes.count ? [codes componentsJoinedByString:@"\n\n"] : @"Không tìm thấy mã QR trong các ảnh đã chọn.";
-    NSString *message = [NSString stringWithFormat:@"Đã quét %lu ảnh.\nTìm thấy %lu mã QR duy nhất.\n\n%@",
+    NSString *body = codes.count ? [codes componentsJoinedByString:@"\n\n"] : @"KhÃ´ng tÃ¬m tháº¥y mÃ£ QR trong cÃ¡c áº£nh ÄÃ£ chá»n.";
+    NSString *message = [NSString stringWithFormat:@"ÄÃ£ quÃ©t %lu áº£nh.\nTÃ¬m tháº¥y %lu mÃ£ QR duy nháº¥t.\n\n%@",
                          (unsigned long)scannedCount, (unsigned long)codes.count, body];
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"DOXBON QR LAB" message:message preferredStyle:UIAlertControllerStyleAlert];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Đóng" style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"ÄÃ³ng" style:UIAlertActionStyleCancel handler:nil]];
     if (codes.count) {
         NSString *allCodes = [codes componentsJoinedByString:@"\n"];
-        [alert addAction:[UIAlertAction actionWithTitle:@"Sao chép tất cả" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+        [alert addAction:[UIAlertAction actionWithTitle:@"Sao chÃ©p táº¥t cáº£" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
             UIPasteboard.generalPasteboard.string = allCodes;
-            [self showMessage:@"Đã sao chép toàn bộ mã QR."];
+            [self showMessage:@"ÄÃ£ sao chÃ©p toÃ n bá» mÃ£ QR."];
         }]];
-        [alert addAction:[UIAlertAction actionWithTitle:@"Chia sẻ" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+        [alert addAction:[UIAlertAction actionWithTitle:@"Chia sáº»" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
             UIActivityViewController *share = [[UIActivityViewController alloc] initWithActivityItems:@[allCodes] applicationActivities:nil];
-            if (UI_USER_INTERFACE_IDIOM() == UIUserInterfaceIdiomPad) {
+            if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad) {
                 share.popoverPresentationController.sourceView = self.view;
                 share.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(self.view.bounds), CGRectGetMidY(self.view.bounds), 1, 1);
             }
@@ -910,21 +728,21 @@ static NSString * const DBZalo = @"0854582858";
             }
             NSMutableArray *values = [NSMutableArray array];
             for (VNBarcodeObservation *item in request.results) if (item.payloadStringValue.length) [values addObject:item.payloadStringValue];
-            [self showMessage:values.count ? [values componentsJoinedByString:@"\n\n"] : @"Không tìm thấy mã QR."];
+            [self showMessage:values.count ? [values componentsJoinedByString:@"\n\n"] : @"KhÃ´ng tÃ¬m tháº¥y mÃ£ QR."];
         } else if (image) {
             NSString *message = [purpose isEqualToString:@"replace"]
-                ? @"Đã chọn ảnh. Tự động thay asset trong timeline cần API project Video Star."
-                : @"Đã chọn ảnh. Tự động chèn vào timeline cần API project Video Star.";
+                ? @"ÄÃ£ chá»n áº£nh. Tá»± Äá»ng thay asset trong timeline cáº§n API project Video Star."
+                : @"ÄÃ£ chá»n áº£nh. Tá»± Äá»ng chÃ¨n vÃ o timeline cáº§n API project Video Star.";
             [self showImage:image message:message];
         } else {
-            [self showMessage:@"Không đọc được ảnh đã chọn."];
+            [self showMessage:@"KhÃ´ng Äá»c ÄÆ°á»£c áº£nh ÄÃ£ chá»n."];
         }
     }];
 }
 
 - (void)showImage:(UIImage *)image message:(NSString *)message {
     CGSize px = CGSizeMake(image.size.width * image.scale, image.size.height * image.scale);
-    [self showMessage:[NSString stringWithFormat:@"%@\n\nImage: %.0f × %.0f px", message, px.width, px.height]];
+    [self showMessage:[NSString stringWithFormat:@"%@\n\nImage: %.0f Ã %.0f px", message, px.width, px.height]];
 }
 
 - (void)showMessage:(NSString *)message {
@@ -1025,7 +843,7 @@ static NSString * const DBZalo = @"0854582858";
         @"ProjectFileManager", @"ClipPickerNavigationController", @"QRLibraryNavController",
         @"ProjectCompositionBuilder", @"ClipMixerVC", @"ATSceneView"
     ];
-    NSMutableString *report = [NSMutableString stringWithString:@"DOXBON VDS — VIDEO STAR RUNTIME API REPORT\nRead-only; no project changes were made.\n\n"];
+    NSMutableString *report = [NSMutableString stringWithString:@"DOXBON VDS â VIDEO STAR RUNTIME API REPORT\nRead-only; no project changes were made.\n\n"];
     [report appendFormat:@"Bundle: %@\nVersion: %@ (%@)\niOS: %@\n\n",
         NSBundle.mainBundle.bundleIdentifier ?: @"unknown",
         [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"unknown",
@@ -1094,65 +912,13 @@ static NSString * const DBZalo = @"0854582858";
     NSError *error = nil;
     BOOL saved = [report writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:&error];
     if (!saved) {
-        [self showMessage:[NSString stringWithFormat:@"Không lưu được báo cáo: %@", error.localizedDescription ?: @"unknown error"]];
+        [self showMessage:[NSString stringWithFormat:@"KhÃ´ng lÆ°u ÄÆ°á»£c bÃ¡o cÃ¡o: %@", error.localizedDescription ?: @"unknown error"]];
         return;
     }
     NSURL *url = [NSURL fileURLWithPath:path];
     UIActivityViewController *share = [[UIActivityViewController alloc] initWithActivityItems:@[url] applicationActivities:nil];
-    if (UI_USER_INTERFACE_IDIOM() == UIUserInterfaceIdiomPad) share.popoverPresentationController.sourceView = self.view;
+    if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad) share.popoverPresentationController.sourceView = self.view;
     [self presentViewController:share animated:YES completion:nil];
-}
-
-- (NSString *)maskedKey {
-    if (self.activeKey.length < 7) return @"••••••";
-    return [NSString stringWithFormat:@"%@••••%@",
-            [self.activeKey substringToIndex:3],
-            [self.activeKey substringFromIndex:self.activeKey.length-3]];
-}
-
-- (void)recheckKey {
-    NSString *key = self.activeKey;
-    if (key.length == 0) {
-        [self showLogin];
-        return;
-    }
-
-    NSString *deviceID = UIDevice.currentDevice.identifierForVendor.UUIDString ?: @"unknown-device";
-    [self sendLicenseRequestTo:DBLicenseValidateEndpoint key:key deviceID:deviceID
-                    completion:^(NSDictionary *validation, NSError *error) {
-        dispatch_async(dispatch_get_main_queue(), ^{
-            BOOL valid = !error && [validation[@"ok"] respondsToSelector:@selector(boolValue)]
-                         && [validation[@"ok"] boolValue]
-                         && [@"active" isEqualToString:validation[@"status"]];
-            if (!valid) {
-                NSString *reason = error ? @"Không kết nối được máy chủ." :
-                    ([validation[@"error"] isKindOfClass:NSString.class] ? validation[@"error"] : @"Key không còn hoạt động.");
-                [self showMessage:reason];
-                if (!error) [self logout];
-                return;
-            }
-            id expiry = validation[@"expires_at"];
-            if ([expiry respondsToSelector:@selector(longLongValue)] && [expiry longLongValue] > 0) {
-                NSDate *date = [NSDate dateWithTimeIntervalSince1970:[expiry longLongValue]];
-                NSDateFormatter *formatter = [NSDateFormatter new];
-                formatter.dateStyle = NSDateFormatterMediumStyle;
-                formatter.timeStyle = NSDateFormatterNoStyle;
-                self.expiryText = [formatter stringFromDate:date];
-            } else {
-                self.expiryText = @"Vĩnh viễn";
-            }
-            [self showDashboardWithExpiry:self.expiryText];
-            [self showMessage:@"VIP Key vẫn đang hoạt động."];
-        });
-    }];
-}
-
-- (void)logout {
-    self.activeKey = nil;
-    self.expiryText = nil;
-    [[NSUserDefaults standardUserDefaults] removeObjectForKey:DBSavedLicenseKey];
-    [[NSUserDefaults standardUserDefaults] synchronize];
-    [self showLogin];
 }
 
 - (void)openMenu {
@@ -1168,35 +934,39 @@ static NSString * const DBZalo = @"0854582858";
 @end
 
 
-// Observes successful Photos library writes. This is the available export signal
-// for builds where Video Star saves the rendered movie to the Photos library.
-// It deliberately does not treat tapping Export as a successful export.
-@interface PHPhotoLibrary (DoxBonQRExportSignal)
-- (void)db_doxbon_performChanges:(void (^)(void))changeBlock
-               completionHandler:(void (^)(BOOL success, NSError * _Nullable error))completionHandler;
-@end
-
-@implementation PHPhotoLibrary (DoxBonQRExportSignal)
-+ (void)load {
-    static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{
-        Method original = class_getInstanceMethod(self, @selector(performChanges:completionHandler:));
-        Method replacement = class_getInstanceMethod(self, @selector(db_doxbon_performChanges:completionHandler:));
-        if (original && replacement) method_exchangeImplementations(original, replacement);
-    });
-}
-- (void)db_doxbon_performChanges:(void (^)(void))changeBlock
-               completionHandler:(void (^)(BOOL, NSError * _Nullable))completionHandler {
-    [self db_doxbon_performChanges:changeBlock completionHandler:^(BOOL success, NSError *error) {
+// Runtime-only hook for Photos library writes. Uses NSClassFromString so the
+// binary does not require a direct PHPhotoLibrary class linker reference.
+// The hook advances QR only after performChanges reports success.
+static IMP DBOriginalPhotosPerformChanges = NULL;
+static void DBHookedPhotosPerformChanges(id self, SEL _cmd,
+                                         void (^changeBlock)(void),
+                                         void (^completionHandler)(BOOL, NSError *)) {
+    if (!DBOriginalPhotosPerformChanges) return;
+    void (*original)(id, SEL, id, id) = (void *)DBOriginalPhotosPerformChanges;
+    original(self, _cmd, changeBlock, ^(BOOL success, NSError *error) {
         if (success) {
             dispatch_async(dispatch_get_main_queue(), ^{
-                [[NSNotificationCenter defaultCenter] postNotificationName:@"DoxBonPhotosExportDidSucceed" object:nil];
+                [[NSNotificationCenter defaultCenter]
+                    postNotificationName:@"DoxBonPhotosExportDidSucceed" object:nil];
             });
         }
         if (completionHandler) completionHandler(success, error);
-    }];
+    });
 }
-@end
+
+__attribute__((constructor))
+static void DBInstallPhotosExportHook(void) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        dlopen("/System/Library/Frameworks/Photos.framework/Photos", RTLD_LAZY | RTLD_LOCAL);
+        Class photosLibraryClass = NSClassFromString(@"PHPhotoLibrary");
+        SEL selector = NSSelectorFromString(@"performChanges:completionHandler:");
+        Class photosLibraryMetaClass = photosLibraryClass ? object_getClass(photosLibraryClass) : Nil;
+        Method method = photosLibraryMetaClass ? class_getInstanceMethod(photosLibraryMetaClass, selector) : NULL;
+        if (method && !DBOriginalPhotosPerformChanges) {
+            DBOriginalPhotosPerformChanges = method_setImplementation(method, (IMP)DBHookedPhotosPerformChanges);
+        }
+    });
+}
 
 static UIWindow *DBWindow;
 
