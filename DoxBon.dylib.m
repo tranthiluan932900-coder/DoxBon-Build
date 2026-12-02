@@ -9,8 +9,8 @@
 #import <stdlib.h>
 #import <ImageIO/ImageIO.h>
 
-static NSString * const DBLicenseActivateEndpoint = @"https://hhabjbw-001-site1.ktempurl.com/api/license/activate";
-static NSString * const DBLicenseValidateEndpoint = @"https://hhabjbw-001-site1.ktempurl.com/api/license/validate";
+static NSString * const DBLicenseActivateEndpoint = @"https://hhabjbw-001-site1.ktempurl.com/api.php";
+static NSString * const DBLicenseValidateEndpoint = @"https://hhabjbw-001-site1.ktempurl.com/api.php";
 static NSString * const DBTikTok = @"@tuatbonxyz";
 static NSString * const DBSavedLicenseKey = @"com.doxbon.vds.savedLicenseKey";
 static NSString * const DBFloatingButtonPositionKey = @"com.doxbon.vds.floatingButtonPosition";
