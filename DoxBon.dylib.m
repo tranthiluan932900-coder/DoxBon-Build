@@ -160,7 +160,10 @@ static NSString *DBBuildDiagnostic(void) {
             for (UIWindow *window in ((UIWindowScene *)scene).windows) {
                 if (!window.isKeyWindow || !window.rootViewController) continue;
                 UIButton *button = [window viewWithTag:730128];
-                if (button) return;
+                if (button) {
+                    [window bringSubviewToFront:button];
+                    return;
+                }
                 button = [UIButton buttonWithType:UIButtonTypeSystem];
                 button.tag = 730128;
                 button.frame = CGRectMake(12, window.bounds.size.height * 0.42, 54, 54);
@@ -204,6 +207,28 @@ static NSString *DBBuildDiagnostic(void) {
     UIViewController *vc = sender.window.rootViewController;
     while (vc.presentedViewController) vc = vc.presentedViewController;
     [vc presentViewController:share animated:YES completion:nil];
+}
+@end
+
+@interface UIViewController (DBDiagnosticKeepButton)
+- (void)db_diagnostic_viewDidAppear:(BOOL)animated;
+@end
+
+@implementation UIViewController (DBDiagnosticKeepButton)
++ (void)load {
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        Method original = class_getInstanceMethod(self, @selector(viewDidAppear:));
+        Method replacement = class_getInstanceMethod(self, @selector(db_diagnostic_viewDidAppear:));
+        if (original && replacement) method_exchangeImplementations(original, replacement);
+    });
+}
+- (void)db_diagnostic_viewDidAppear:(BOOL)animated {
+    // After the app presents a new screen, reattach the floating diagnostic button.
+    [self db_diagnostic_viewDidAppear:animated];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [DBDiagnosticPresenter install];
+    });
 }
 @end
 
